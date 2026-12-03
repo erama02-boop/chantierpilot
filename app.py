@@ -1157,9 +1157,24 @@ def _fix_tables(md):
     return "\n".join(out)
 
 
+# Forms due "without delay" have no start date, so calculate_deadline never sets their priority and the
+# model sometimes guessed 🟢 PLANNED for an injured worker (v4 demo note, 3.12). Code decides instead.
+ALWAYS_URGENT = ("F11", "F22")
+_PRIO = re.compile(r"🟢\s*\S+|🟠\s*\S+")
+
+
+def _fix_priorities(md):
+    out = []
+    for line in md.split("\n"):
+        if line.lstrip().startswith("|") and any(re.search(rf"\b{f}\b", line) for f in ALWAYS_URGENT):
+            line = _PRIO.sub("🔴 URGENT", line, count=1)
+        out.append(line)
+    return "\n".join(out)
+
+
 def _tidy(md, results=(), lang=None):
     """Small markdown repairs for model glitches (e.g. a list item split before a comma), then form links."""
-    md = _fix_tables(_fix_dates(md, results))
+    md = _fix_priorities(_fix_tables(_fix_dates(md, results)))
     md = re.sub(r"\b1 days\b", "1 day", md)
     md = re.sub(r"\b1 jours\b", "1 jour", md)
     md = re.sub(r"\n\s*\n(\s*[,;])", r"\1", md)   # "worker name\n\n, date" -> "worker name, date"
